@@ -40,7 +40,7 @@ The Churn Prediction & Prevention Dashboard is an end-to-end machine learning so
 ```
 churn-analysis-llm/
 ├── data/                            # Dataset and sample data
-│   └── telco_churn.csv              # Sample churn dataset
+│   └── telco_churn.csv              # Telco churn dataset (download separately)
 ├── src/                             # Core ML pipeline
 │   ├── preprocess.py                # Data preprocessing
 │   ├── train.py                     # Model training
@@ -54,9 +54,6 @@ churn-analysis-llm/
 │   ├── action_planner.md            # Retention strategies
 │   └── message_generator.md         # Customer communication
 ├── tests/                           # Test suite
-├── .github/                         # CI/CD workflows
-│   └── workflows/
-│       └── tests.yml
 ├── .env.example                     # Environment variables template
 ├── requirements.txt                 # Python dependencies
 └── README.md                        # Project documentation
@@ -85,6 +82,8 @@ pip install -r requirements.txt
 ```
 
 ### 3. Train the Model
+
+The dataset is not included in this repository. Download the [Telco Customer Churn dataset](https://www.kaggle.com/datasets/blastchar/telco-customer-churn) and save it as `data/telco_churn.csv`, then run:
 
 ```bash
 python src/train.py --data data/telco_churn.csv
