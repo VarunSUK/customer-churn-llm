@@ -33,12 +33,12 @@ Consider the following factors:
 You must respond with a valid JSON object following this exact schema:
 
 ```json
-{
+{{
   "action_type": "discount | concierge_call | feature_unlock | education | no_action",
   "rationale": "Clear explanation of why this action was chosen",
   "expected_uplift": 0.08,
   "message_outline": ["point 1", "point 2", "point 3"]
-}
+}}
 ```
 
 ## Guidelines
@@ -53,7 +53,7 @@ You must respond with a valid JSON object following this exact schema:
 ## Example Response
 
 ```json
-{
+{{
   "action_type": "concierge_call",
   "rationale": "High-risk customer with month-to-month contract and multiple service issues. Personal intervention has highest success rate for this segment.",
   "expected_uplift": 0.15,
@@ -63,7 +63,7 @@ You must respond with a valid JSON object following this exact schema:
     "Discuss contract options and loyalty benefits",
     "Provide direct contact for ongoing support"
   ]
-}
+}}
 ```
 
 Remember: Your response must be valid JSON that can be parsed directly. Do not include any text outside the JSON object.

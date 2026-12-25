@@ -2,8 +2,7 @@
 
 A comprehensive machine learning system that predicts customer churn, explains the key factors, and suggests retention strategies using AI.
 
-[![Streamlit App](https://static.streamlit.io/badges/streamlit_badge_black_white.svg)](https://your-streamlit-app-url.streamlit.app/)
-[![API Status](https://img.shields.io/badge/API-Online-brightgreen)](https://your-render-app.onrender.com/health)
+[![API](https://img.shields.io/website?url=https%3A%2F%2Fcustomer-churn-llm.onrender.com%2Fhealth&label=API)](https://customer-churn-llm.onrender.com/health)
 
 ## 📋 Project Overview
 
@@ -62,44 +61,30 @@ churn-analysis-llm/
 ├── requirements.txt                 # Python dependencies
 └── README.md                        # Project documentation
 ```
-```
-
-## 🚀 Live Demo
-
-Explore the live demo: [Churn Prediction Dashboard](https://your-streamlit-app-url.streamlit.app/)
 
 ## 🛠️ Local Development
 
 ### Prerequisites
 - Python 3.10+
 - Git
-- [Poetry](https://python-poetry.org/) (recommended) or pip
+- pip
 
 ### 1. Clone the Repository
 
 ```bash
-git clone https://github.com/yourusername/churn-analysis-llm.git
-cd churn-analysis-llm
+git clone https://github.com/VarunSUK/customer-churn-llm.git
+cd customer-churn-llm
 ```
 
 ### 2. Install Dependencies
 
-Using Poetry (recommended):
-```bash
-poetry install
-```
-
-Or using pip:
 ```bash
 python -m venv .venv
 source .venv/bin/activate  # On Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 ```
-source .venv/bin/activate  # On Windows: .venv\Scripts\activate
-pip install -r requirements.txt
-```
 
-### 2. Train the Model
+### 3. Train the Model
 
 ```bash
 python src/train.py --data data/telco_churn.csv
@@ -111,7 +96,7 @@ This will:
 - Print performance metrics (ROC-AUC, PR-AUC, Brier Score)
 - Save the model to `artifacts/model.pkl`
 
-### 3. Start the API Server
+### 4. Start the API Server
 
 ```bash
 uvicorn app.api:app --reload
@@ -119,7 +104,7 @@ uvicorn app.api:app --reload
 
 The API will be available at `http://127.0.0.1:8000`
 
-### 4. Launch the Demo UI (Optional)
+### 5. Launch the Demo UI (Optional)
 
 ```bash
 streamlit run frontend/streamlit_app.py
@@ -384,12 +369,12 @@ This project demonstrates:
 
 Varun Sukhavasi - varunsuk@umich.edu
 
-[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=flat&logo=linkedin)](https://linkedin.com/in/yourprofile)
-[![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=flat&logo=github)](https://github.com/yourusername)
+[![LinkedIn](https://img.shields.io/badge/LinkedIn-Connect-blue?style=flat&logo=linkedin)](https://linkedin.com/in/varun-sukhavasi/)
+[![GitHub](https://img.shields.io/badge/GitHub-Follow-black?style=flat&logo=github)](https://github.com/VarunSUK)
 
 ## 🤝 Contributing
 
-Contributions are welcome! Please read our [contributing guidelines](CONTRIBUTING.md) first.
+Contributions are welcome! Open an issue or a pull request.
 
 ## 📄 License
 

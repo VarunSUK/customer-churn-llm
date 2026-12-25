@@ -11,7 +11,6 @@ import plotly.express as px
 import plotly.graph_objects as go
 import requests
 import json
-import time
 import os
 from typing import Dict, Any, Optional, Tuple
 from datetime import datetime
@@ -19,7 +18,7 @@ from streamlit_extras.metric_cards import style_metric_cards
 from streamlit_extras.stylable_container import stylable_container
 
 # Configuration
-API_BASE_URL = "https://customer-churn-llm.onrender.com"
+API_BASE_URL = os.getenv("API_BASE_URL", "https://customer-churn-llm.onrender.com").rstrip("/")
 DEFAULT_DATA_PATH = "data/telco_churn.csv"
 
 # Set page config
@@ -50,6 +49,7 @@ st.markdown("""
         }
         .metric-card {
             background: #f8f9fa;
+            color: #262730;
             border-radius: 10px;
             padding: 1.5rem;
             box-shadow: 0 4px 6px rgba(0,0,0,0.1);
@@ -61,6 +61,7 @@ st.markdown("""
             height: 50px;
             white-space: pre;
             background-color: #f0f2f6;
+            color: #262730;
             border-radius: 8px 8px 0 0;
             gap: 8px;
             padding: 0 16px;
@@ -82,6 +83,15 @@ def check_api_health() -> bool:
         return False
 
 
+def check_model_loaded() -> bool:
+    """Check if the API has a trained model ready to score customers."""
+    try:
+        response = requests.get(f"{API_BASE_URL}/model_info", timeout=5)
+        return response.status_code == 200
+    except requests.exceptions.RequestException:
+        return False
+
+
 def score_customer(customer_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     """Score a customer using the API."""
     try:
@@ -95,6 +105,26 @@ def score_customer(customer_data: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     except requests.exceptions.RequestException as e:
         st.error(f"Error calling API: {e}")
         return None
+
+
+def clean_record(row: Dict[str, Any]) -> Dict[str, Any]:
+    """Drop blank values so the API treats them as missing instead of rejecting them."""
+    return {k: v for k, v in row.items() if pd.notna(v) and str(v).strip() != ""}
+
+
+def score_batch(df: pd.DataFrame, on_progress) -> pd.DataFrame:
+    """Score every row with the API and add a churn_risk column (blank where scoring failed)."""
+    risks = []
+    with requests.Session() as session:
+        for i, row in enumerate(df.to_dict("records"), 1):
+            try:
+                response = session.post(f"{API_BASE_URL}/score", json=clean_record(row), timeout=30)
+                response.raise_for_status()
+                risks.append(response.json()["churn_probability"])
+            except requests.exceptions.RequestException:
+                risks.append(None)
+            on_progress(i / len(df))
+    return df.assign(churn_risk=pd.array(risks, dtype="Float64").to_numpy(dtype=float, na_value=float("nan")))
 
 
 def load_sample_data() -> pd.DataFrame:
@@ -322,14 +352,16 @@ def show_prediction_page():
                             format_func=lambda x: f"Row {x + 1}"
                         )
                     
-                    # Convert selected row to dict, excluding None values
-                    customer_data = df.iloc[row_index].to_dict()
-                    customer_data = {k: v for k, v in customer_data.items() if pd.notna(v)}
-                    
-                    st.write("**Selected Customer Data:**")
-                    st.json(customer_data)
-            except Exception as e:
-                st.error(f"Error reading CSV file: {e}")
+                        # Convert selected row to dict, excluding None values
+                        customer_data = df.iloc[row_index].to_dict()
+                        customer_data = clean_record(customer_data)
+
+                        st.write("**Selected Customer Data:**")
+                        st.json(customer_data)
+                    else:
+                        st.warning("This file has no rows to analyze.")
+                except Exception as e:
+                    st.error(f"Error reading CSV file: {e}")
     
     elif input_method == "📝 Manual Entry":
         st.header("✏️ Manual Customer Entry")
@@ -412,7 +444,7 @@ def show_prediction_page():
             
             # Convert selected row to dict, excluding None values
             customer_data = df.iloc[row_index].to_dict()
-            customer_data = {k: v for k, v in customer_data.items() if pd.notna(v)}
+            customer_data = clean_record(customer_data)
             
             st.write("**Selected Customer Data:**")
             st.json(customer_data)
@@ -523,7 +555,7 @@ def show_batch_analysis_page():
     )
     
     if uploaded_file is not None:
-        with st.spinner("Analyzing customer data..."):
+        with st.container():
             df = pd.read_csv(uploaded_file)
             st.success(f"✅ Successfully loaded {len(df)} records")
             
@@ -553,57 +585,52 @@ def show_batch_analysis_page():
             
             if st.button("🔍 Run Analysis", type="primary"):
                 with st.spinner(f"Analyzing {len(df)} customers..."):
-                    # Simulate batch processing
-                    progress_bar = st.progress(0)
-                    status_text = st.empty()
-                    
-                    for i in range(1, 11):
-                        # Update progress bar
-                        progress = i * 10
-                        progress_bar.progress(progress)
-                        status_text.text(f"Processing: {progress}% complete")
-                        time.sleep(0.1)
-                    
-                    # Show results
-                    st.success("✅ Analysis complete!")
-                    
-                    # Sample visualization
-                    st.subheader("Churn Risk Distribution")
-                    fig = px.histogram(
-                        df.sample(100),  # Sample for demo
-                        x=df.sample(100).sample(100, replace=True).index % 100,  # Random values for demo
-                        nbins=20,
-                        labels={"value": "Churn Probability"},
-                        color_discrete_sequence=["#1e88e5"]
-                    )
-                    fig.update_layout(
-                        showlegend=False,
-                        xaxis_title="Churn Probability",
-                        yaxis_title="Number of Customers"
-                    )
-                    st.plotly_chart(fig, use_container_width=True)
-                    
-                    # Top N customers at risk
-                    st.subheader(f"🔴 Top {top_n} High-Risk Customers")
-                    st.dataframe(
-                        df.sample(top_n).sort_values(by="churn_risk", ascending=False) if "churn_risk" in df.columns 
-                        else df.sample(top_n).assign(churn_risk=lambda x: x.index % 100 / 100).sort_values(by="churn_risk", ascending=False),
-                        use_container_width=True
-                    )
-                    
-                    # Export options
-                    st.download_button(
-                        label="📥 Download Full Analysis",
-                        data=df.to_csv(index=False).encode('utf-8'),
-                        file_name=f"churn_analysis_{datetime.now().strftime('%Y%m%d')}.csv",
-                        mime='text/csv',
-                        help="Download the complete analysis results"
-                    )
+                    progress_bar = st.progress(0.0)
+                    scored = score_batch(df, progress_bar.progress)
+
+                failed = int(scored["churn_risk"].isna().sum())
+                scored_ok = scored.dropna(subset=["churn_risk"])
+                if scored_ok.empty:
+                    st.error("None of the rows could be scored. Check that the columns match the Telco dataset.")
+                    return
+                if failed:
+                    st.warning(f"{failed} of {len(scored)} rows could not be scored and are left blank.")
+                st.success(f"✅ Scored {len(scored_ok)} customers")
+
+                at_risk = int((scored_ok["churn_risk"] * 100 >= threshold).sum())
+                st.metric(f"Customers at or above {threshold}% risk", at_risk)
+
+                st.subheader("Churn Risk Distribution")
+                fig = px.histogram(
+                    scored_ok,
+                    x="churn_risk",
+                    nbins=20,
+                    range_x=[0, 1],
+                    color_discrete_sequence=["#1e88e5"]
+                )
+                fig.update_layout(
+                    showlegend=False,
+                    xaxis_title="Churn Probability",
+                    yaxis_title="Number of Customers"
+                )
+                st.plotly_chart(fig, use_container_width=True)
+
+                st.subheader(f"🔴 Top {top_n} High-Risk Customers")
+                st.dataframe(scored_ok.nlargest(top_n, "churn_risk"), use_container_width=True)
+
+                st.download_button(
+                    label="📥 Download Full Analysis",
+                    data=scored.to_csv(index=False).encode('utf-8'),
+                    file_name=f"churn_analysis_{datetime.now().strftime('%Y%m%d')}.csv",
+                    mime='text/csv',
+                    help="Download the complete analysis results"
+                )
 
 def show_segments_page():
     """Show customer segmentation analysis."""
     st.title("👥 Customer Segments")
     st.markdown("Analyze customer segments and their churn characteristics.")
+    st.caption("Illustrative example data, not computed from your customers.")
     
     # Sample segmentation data
     segments = {
@@ -704,14 +731,6 @@ def show_about_page():
 
 def main():
     """Main Streamlit application with enhanced UI/UX."""
-    # Set page config first
-    st.set_page_config(
-        page_title="Churn Prediction Dashboard",
-        page_icon="📊",
-        layout="wide",
-        initial_sidebar_state="expanded"
-    )
-    
     # Custom header
     with st.container():
         col1, col2 = st.columns([1, 3])
@@ -726,7 +745,7 @@ def main():
         if not check_api_health():
             st.error("⚠️ API server is not running. Please start the API server first.")
             if st.button("🔄 Try Again"):
-                st.experimental_rerun()
+                st.rerun()
             st.stop()
     
     # Sidebar with enhanced navigation
@@ -747,13 +766,12 @@ def main():
         st.sidebar.markdown("---")
         st.sidebar.markdown("### Quick Actions")
         if st.sidebar.button("🔄 Refresh Data"):
-            st.experimental_rerun()
+            st.rerun()
         
         st.sidebar.markdown("---")
         st.sidebar.markdown("### System Status")
-        col1, col2 = st.sidebar.columns([1, 2])
-        col1.metric("API Status", "✅ Online" if check_api_health() else "❌ Offline")
-        col2.metric("Model", "🤖 Loaded")
+        st.sidebar.metric("API Status", "✅ Online" if check_api_health() else "❌ Offline")
+        st.sidebar.metric("Model", "🤖 Loaded" if check_model_loaded() else "⚠️ Not loaded")
         
         st.sidebar.markdown("---")
         st.sidebar.caption(f"v1.2.0 | {datetime.now().strftime('%Y-%m-%d %H:%M')}")
@@ -774,7 +792,8 @@ def main():
     
     # Apply custom styles to metric cards
     try:
-        style_metric_cards()
+        # Transparent cards keep the text readable in both light and dark themes
+        style_metric_cards(background_color="transparent", border_color="rgba(128, 128, 128, 0.4)")
     except Exception as e:
         st.warning("Could not apply custom styles to metric cards.")
     
@@ -783,7 +802,7 @@ def main():
     st.markdown("""
     <div style="text-align: center; color: #666; font-size: 0.9em; margin-top: 2rem;">
         <p>🚀 <strong>Churn Prediction Dashboard</strong> | Built with FastAPI, Streamlit, and LightGBM</p>
-        <p>© 2025 Churn Prediction Team | <a href="#" target="_blank">Privacy Policy</a> | <a href="#" target="_blank">Terms of Service</a></p>
+        <p>© 2025 Churn Prediction Team</p>
     </div>
     """, unsafe_allow_html=True)
 

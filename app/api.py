@@ -126,6 +126,8 @@ async def score_customer(customer_data: CustomerData):
             top_reasons=top_reasons
         )
         
+    except HTTPException:
+        raise
     except Exception as e:
         raise HTTPException(
             status_code=500,
@@ -141,7 +143,7 @@ async def model_info():
     
     try:
         # Get feature names
-        feature_names = predictor.feature_names
+        feature_names = list(predictor.feature_names) if predictor.feature_names is not None else []
         
         return {
             "model_path": predictor.model_path,
@@ -170,7 +172,7 @@ async def recommend_action(request: RecommendRequest):
     if not llm_client.is_available():
         raise HTTPException(
             status_code=503,
-            detail="LLM service not available. Please configure OPENAI_API_KEY."
+            detail="LLM service not available. Please configure GEMINI_API_KEY."
         )
     
     try:
@@ -215,7 +217,7 @@ async def draft_message(request: MessageDraftRequest):
     if not llm_client.is_available():
         raise HTTPException(
             status_code=503,
-            detail="LLM service not available. Please configure OPENAI_API_KEY."
+            detail="LLM service not available. Please configure GEMINI_API_KEY."
         )
     
     try:

@@ -21,10 +21,14 @@ except ImportError:
 from models import ActionPlan, MessageDraftResponse
 
 
+# gemini-1.5-flash was shut down in September 2025
+DEFAULT_GEMINI_MODEL = "gemini-3.8-flash"
+
+
 class LLMClient:
     """Client for LLM interactions."""
     
-    def __init__(self, api_key: Optional[str] = None, model: str = "gemini-1.5-flash", provider: str = "gemini"):
+    def __init__(self, api_key: Optional[str] = None, model: str = DEFAULT_GEMINI_MODEL, provider: str = "gemini"):
         """
         Initialize the LLM client.
         
@@ -164,7 +168,7 @@ class LLMClient:
                     f"You are a customer retention specialist AI. Always respond with valid JSON only.\n\n{prompt}",
                     generation_config=genai.types.GenerationConfig(
                         temperature=0.3,
-                        max_output_tokens=500
+                        max_output_tokens=2048
                     )
                 )
                 response_text = response.text
@@ -235,7 +239,7 @@ class LLMClient:
                     f"You are a customer communication specialist AI. Draft empathetic, professional messages.\n\n{prompt}",
                     generation_config=genai.types.GenerationConfig(
                         temperature=0.7,
-                        max_output_tokens=300
+                        max_output_tokens=2048
                     )
                 )
                 message_text = response.text.strip()
@@ -277,4 +281,4 @@ class LLMClient:
 
 
 # Global LLM client instance with Gemini
-llm_client = LLMClient(provider="gemini", model="gemini-1.5-flash")
+llm_client = LLMClient(provider="gemini", model=os.getenv("GEMINI_MODEL", DEFAULT_GEMINI_MODEL))
